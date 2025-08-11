@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Incident Detail</title>
+<style>
+  :root{ --bg:#eef6ff; --card:#fff; --muted:#53687a; --accent:#2563eb; --danger:#ef4444; --shadow: 0 10px 30px rgba(2,6,23,0.08); font-size:15px;}
+  body{ margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial; background:var(--bg); color:#071127; -webkit-font-smoothing:antialiased;}
+  header{ background:linear-gradient(90deg,#0f172a,#14213d); color:#fff; padding:16px 22px; display:flex; justify-content:space-between; align-items:center; box-shadow:0 8px 30px rgba(2,6,23,0.2); }
+  header h1{ margin:0; font-size:18px; }
+  .wrap{ max-width:980px; margin:22px auto; padding:0 12px; }
+  .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+
+  .card{ background:var(--card); padding:16px; border-radius:12px; box-shadow:var(--shadow); }
+  .meta-row{ display:flex; justify-content:space-between; gap:12px; }
+  .meta-list{ display:flex; flex-direction:column; gap:8px; color:var(--muted); }
+  .meta-list strong{ color:#0b2136; font-weight:700; }
+  .severity{ display:inline-block; padding:6px 10px; border-radius:8px; color:#fff; font-weight:700; }
+  .sev-high{ background:var(--danger); }
+  .sev-med{ background:#f59e0b; color:#4b2f11; }
+  .sev-low{ background:#10b981; }
+
+  .snapshot { width:100%; height:320px; border-radius:10px; overflow:hidden; background:#000; display:flex; align-items:center; justify-content:center; color:#fff; }
+  .snapshot img, .snapshot video { width:100%; height:100%; object-fit:cover; }
+
+  .sensor-list{ list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:10px; }
+  .sensor-item{ display:flex; gap:12px; align-items:center; padding:10px; border-radius:10px; background:linear-gradient(180deg,#fff,#fbfeff); border:1px solid rgba(7,18,36,0.04); }
+  .sensor-icon{ width:40px; height:40px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-weight:700; color:#fff; }
+  .si-danger{ background:#ef4444; } .si-warn{ background:#f59e0b; } .si-ok{ background:#10b981; }
+
+  .notes textarea{ width:100%; min-height:120px; border-radius:10px; border:1px solid #e6eefc; padding:12px; resize:vertical; }
+  .row { display:flex; gap:12px; align-items:center; justify-content:flex-end; margin-top:10px; }
+  .btn { background:var(--accent); color:#fff; padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:700; }
+  .btn.secondary{ background:#fff; color:#0b2136; border:1px solid rgba(7,18,36,0.06); }
+
+  @media (max-width:880px){
+    .grid{ grid-template-columns: 1fr; }
+    .snapshot{ height:220px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Incident Details</h1>
+  <div>
+    <button class="btn secondary" onclick="location.href='index.html'">← Back</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <div class="card">
+      <div class="meta-row">
+        <div>
+          <h2 id="incidentTitle" style="margin:0 0 8px 0;">Loading…</h2>
+          <div class="meta-list">
+            <div><strong>Incident ID:</strong> <span id="incidentId"></span></div>
+            <div><strong>Type:</strong> <span id="incidentType"></span></div>
+            <div><strong>Time:</strong> <span id="incidentTime"></span></div>
+            <div><strong>Location:</strong> <span id="incidentZone"></span></div>
+            <div><strong>Source:</strong> <span id="incidentSource"></span></div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div id="sevBadge" class="severity">—</div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <div class="snapshot" id="snapshot">
+          <!-- video/img injected -->
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:0 0 12px 0;">Linked Sensor Inputs</h3>
+      <ul class="sensor-list" id="sensorList">
+        <!-- sensors -->
+      </ul>
+
+      <div style="margin-top:18px;">
+        <h3 style="margin:0 0 10px 0;">Resolution Notes</h3>
+        <div class="notes">
+          <textarea id="resolutionNotes" placeholder="Add notes about actions taken, personnel, timestamps, evidence..."></textarea>
+          <div class="row">
+            <button class="btn" id="saveNotes">Save Notes</button>
+            <button class="btn secondary" id="clearNotes">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* Read incident id from query param */
+function qp(name){
+  const u = new URL(location.href);
+  return u.searchParams.get(name);
+}
+const id = qp('id');
+const incidents = JSON.parse(localStorage.getItem('sb_incidents') || '[]');
+
+/* Find requested incident or fallback to first */
+let incident = incidents.find(x => x.id === id) || incidents[0] || null;
+
+/* If still null, create a basic placeholder */
+if(!incident){
+  incident = {
+    id:id || 'INC-0000',
+    title:'Unknown incident',
+    type:'Unknown',
+    severity:'low',
+    zone:'Unknown',
+    timeOffsetMin:0,
+    cam: null,
+    sensors: [],
+  };
+}
+
+/* Populate UI */
+document.getElementById('incidentTitle').textContent = incident.title || 'Incident';
+document.getElementById('incidentId').textContent = incident.id || '—';
+document.getElementById('incidentType').textContent = incident.type || '—';
+
+const now = new Date();
+const eventTime = new Date(now.getTime() - ((incident.timeOffsetMin||0) * 60 * 1000));
+document.getElementById('incidentTime').textContent = eventTime.toLocaleString();
+document.getElementById('incidentZone').textContent = incident.zone || '—';
+document.getElementById('incidentSource').textContent = incident.cam ? ('Camera: ' + incident.cam) : 'Sensor';
+
+const sevBadge = document.getElementById('sevBadge');
+if(incident.severity === 'high'){ sevBadge.textContent = 'HIGH'; sevBadge.classList.add('sev-high'); }
+else if(incident.severity === 'medium'){ sevBadge.textContent = 'MED'; sevBadge.classList.add('sev-med'); }
+else { sevBadge.textContent = 'LOW'; sevBadge.classList.add('sev-low'); }
+
+/* Snapshot: use sample video or fallback image */
+const snapshotEl = document.getElementById('snapshot');
+let video;
+if(incident.cam){
+  video = document.createElement('video');
+  // For demo we reuse same sample mp4 hosted publicly (will autoplay muted)
+  video.src = 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4';
+  video.autoplay = true; video.loop = true; video.muted = true; video.playsInline = true;
+  snapshotEl.appendChild(video);
+} else {
+  const img = document.createElement('img');
+  img.src = 'https://via.placeholder.com/800x450?text=Snapshot';
+  snapshotEl.appendChild(img);
+}
+
+/* Sensors list */
+const sensorList = document.getElementById('sensorList');
+if(incident.sensors && incident.sensors.length){
+  incident.sensors.forEach(s=>{
+    const li = document.createElement('li');
+    li.className = 'sensor-item';
+    const icon = document.createElement('div');
+    icon.className = 'sensor-icon si-warn';
+    // simple icon letter
+    icon.textContent = s.toLowerCase().includes('door') ? 'D' : (s.toLowerCase().includes('temp') ? 'T' : 'S');
+    const text = document.createElement('div');
+    text.innerHTML = `<strong style="color:#071127">${s.split(':')[0]}</strong><div style="color:var(--muted)">${s}</div>`;
+    li.appendChild(icon);
+    li.appendChild(text);
+    sensorList.appendChild(li);
+  });
+} else {
+  const none = document.createElement('div');
+  none.style.color = 'var(--muted)';
+  none.textContent = 'No sensor inputs available.';
+  sensorList.appendChild(none);
+}
+
+/* Notes save/load */
+const notesEl = document.getElementById('resolutionNotes');
+const saveBtn = document.getElementById('saveNotes');
+const clearBtn = document.getElementById('clearNotes');
+
+const notesKey = 'notes_' + incident.id;
+notesEl.value = localStorage.getItem(notesKey) || '';
+
+saveBtn.addEventListener('click', ()=>{
+  localStorage.setItem(notesKey, notesEl.value);
+  saveBtn.textContent = 'Saved ✓';
+  setTimeout(()=> saveBtn.textContent = 'Save Notes', 1200);
+});
+
+clearBtn.addEventListener('click', ()=>{
+  notesEl.value = '';
+  localStorage.removeItem(notesKey);
+});
+</script>
+</body>
+</html>

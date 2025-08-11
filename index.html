@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Smart Building - Dashboard</title>
+<style>
+  :root{
+    --bg:#f4f7fb; --card:#ffffff; --muted:#64748b;
+    --accent:#2563eb; --danger:#ef4444; --warn:#f59e0b; --ok:#10b981;
+    --glass: rgba(255,255,255,0.6);
+    --shadow: 0 6px 18px rgba(16,24,40,0.08);
+    font-size: 15px;
+  }
+  * { box-sizing: border-box; }
+  body{
+    margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,var(--bg),#eef3fb 70%);
+    color:#0f172a;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+
+  /* Header */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    gap:12px; padding:18px 26px; background:linear-gradient(90deg,#0f172a,#14213d);
+    color:#fff; border-bottom-left-radius:12px; border-bottom-right-radius:12px;
+    box-shadow: 0 6px 18px rgba(2,6,23,0.25);
+  }
+  header h1{ margin:0; font-size:20px; letter-spacing:0.2px; }
+  .top-controls { display:flex; gap:10px; align-items:center; }
+
+  select, .btn {
+    padding:8px 10px; border-radius:8px; border: none; background: rgba(255,255,255,0.08); color:#e6eefc;
+  }
+  select:focus, .btn:focus{ outline: 2px solid rgba(37,99,235,0.18); }
+
+  /* Layout */
+  .app {
+    display:grid; grid-template-columns: 260px 1fr 320px; gap:18px;
+    padding:20px; margin:20px auto; width:calc(100% - 40px); max-width:1300px;
+  }
+
+  .panel {
+    background:var(--card); border-radius:12px; padding:16px; box-shadow:var(--shadow);
+  }
+
+  /* Filters left */
+  .filters h2 { margin:0 0 12px 0; font-size:16px; color:#0f172a; }
+  .filter-section { margin-bottom:12px; }
+  .filter-section label{ display:flex; gap:10px; align-items:center; margin:8px 0; cursor:pointer; color:var(--muted); }
+  input[type="checkbox"]{ width:18px; height:18px; accent-color:var(--accent); }
+
+  /* Camera grid center */
+  .center { display:flex; flex-direction:column; gap:12px; }
+  .camera-grid {
+    display:grid; grid-template-columns: repeat(3, 1fr); gap:12px;
+  }
+  .tile {
+    background:linear-gradient(180deg,#071427,#0b2740); color:#fff;
+    height:160px; border-radius:10px; overflow:hidden; position:relative; cursor:pointer;
+    display:flex; align-items:flex-end; justify-content:flex-start; padding:10px;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .tile:hover{ transform: translateY(-4px); box-shadow: 0 10px 30px rgba(2,6,23,0.25); }
+  .tile .label { background:rgba(3,7,18,0.6); padding:6px 10px; border-radius:8px; font-weight:600; }
+  .tile video, .tile img { position:absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; filter:brightness(.45); }
+
+  /* Alerts right */
+  .alerts h2 { margin:0 0 12px 0; font-size:16px; }
+  .alert-list { display:flex; flex-direction:column; gap:10px; max-height:520px; overflow:auto; padding-right:6px; }
+  .alert {
+    display:flex; gap:12px; align-items:center; padding:12px; border-radius:10px; background:linear-gradient(180deg,#fff,#fbfdff);
+    border:1px solid rgba(15,23,42,0.04); cursor:pointer;
+  }
+  .badge { min-width:46px; text-align:center; padding:8px; border-radius:8px; color:#fff; font-weight:700; }
+  .badge.high{ background:var(--danger); }
+  .badge.med{ background:var(--warn); color:#5a3418; }
+  .badge.low{ background:var(--ok); }
+  .alert .meta { display:flex; flex-direction:column; gap:3px; }
+  .alert small { color:var(--muted); }
+
+  /* Timeline */
+  .timeline-panel { display:flex; flex-direction:column; gap:10px; margin-top:6px; }
+  .timeline-bar { background:#eef3fb; border-radius:12px; padding:12px; display:flex; align-items:center; gap:10px; }
+  input[type="range"]{ -webkit-appearance:none; width:100%; height:6px; background:#e6eefc; border-radius:999px; }
+  input[type="range"]::-webkit-slider-thumb{ -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--accent); box-shadow:0 4px 12px rgba(37,99,235,0.35); }
+
+  .footer-note { text-align:center; color:var(--muted); font-size:13px; margin-top:8px; }
+
+  /* Responsive */
+  @media (max-width:1100px){
+    .app { grid-template-columns: 1fr; width:calc(100% - 28px); }
+    .alerts { order:3; }
+    .filters { order:2; }
+    .center { order:1; }
+    .camera-grid { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Genious Vision Digital</h1>
+  <div class="top-controls">
+    <select id="filterSeverity" aria-label="Severity">
+      <option value="all">All Severities</option>
+      <option value="high">High</option>
+      <option value="medium">Medium</option>
+      <option value="low">Low</option>
+    </select>
+    <select id="filterZone" aria-label="Zone">
+      <option value="all">All Zones</option>
+      <option>Zone 1</option>
+      <option>Zone 2</option>
+      <option>Zone 3</option>
+      <option>Basement</option>
+      <option>Server Room</option>
+    </select>
+    <button class="btn" id="refreshBtn">Refresh</button>
+  </div>
+</header>
+
+<main class="app">
+  <!-- Filters -->
+  <aside class="panel filters" aria-label="Filters">
+    <h2>Filters</h2>
+
+    <div class="filter-section" id="typeFilters">
+      <label><input type="checkbox" value="Intrusion" checked> Intrusion</label>
+      <label><input type="checkbox" value="Loitering" checked> Loitering</label>
+      <label><input type="checkbox" value="Tampering" checked> Tampering</label>
+      <label><input type="checkbox" value="Temperature" checked> Temperature Breach</label>
+      <label><input type="checkbox" value="Smoke" checked> Smoke</label>
+      <label><input type="checkbox" value="DoorForce" checked> Door Force Open</label>
+    </div>
+
+    <div style="border-top:1px dashed #eef2ff; padding-top:10px; margin-top:10px;">
+      <small style="color:var(--muted)">Click a camera tile or alert to open incident details.</small>
+    </div>
+  </aside>
+
+  <!-- Center: Camera grid + timeline -->
+  <section class="center">
+    <div class="panel camera-grid" id="cameraGrid" aria-label="Cameras">
+      <!-- Tiles injected by JS -->
+    </div>
+
+    <div class="panel timeline-panel" aria-label="Timeline">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Timeline</strong>
+        <small id="timelineTime" style="color:var(--muted)">Now</small>
+      </div>
+      <div class="timeline-bar">
+        <input type="range" min="0" max="60" value="60" id="timeSlider" />
+      </div>
+      <div class="footer-note">Use the slider to view past minutes (simulated).</div>
+    </div>
+  </section>
+
+  <!-- Alerts -->
+  <aside class="panel alerts" aria-label="Alerts">
+    <h2>Active Alerts</h2>
+    <div class="alert-list" id="alertList">
+      <!-- Alerts injected by JS -->
+    </div>
+  </aside>
+</main>
+
+<script>
+/* ---------- SAMPLE DATA ---------- */
+const sampleCameras = [
+  { id: 'cam1', name:'Camera 1 - Main Gate', zone:'Zone 1', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+  { id: 'cam2', name:'Camera 2 - Corridor A', zone:'Zone 2', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+  { id: 'cam3', name:'Camera 3 - Server Room', zone:'Server Room', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+  { id: 'cam4', name:'Camera 4 - Basement', zone:'Basement', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+  { id: 'cam5', name:'Camera 5 - Parking', zone:'Zone 3', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+  { id: 'cam6', name:'Camera 6 - Lobby', zone:'Zone 2', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+];
+
+const sampleAlerts = [
+  { id:'INC-1001', type:'Smoke', severity:'high', zone:'Zone 3', cam:'cam5', timeOffsetMin: 2, title:'Smoke detected in Zone 3', sensors:['Smoke sensor triggered','Temp: 78°C'] },
+  { id:'INC-1002', type:'Intrusion', severity:'high', zone:'Zone 1', cam:'cam1', timeOffsetMin: 1, title:'Intrusion at Main Gate', sensors:['Door forced open','Camera motion'] },
+  { id:'INC-1003', type:'Temperature', severity:'medium', zone:'Server Room', cam:'cam3', timeOffsetMin: 10, title:'Temperature breach in Server Room', sensors:['Temp: 45°C'] },
+  { id:'INC-1004', type:'Tampering', severity:'medium', zone:'Zone 2', cam:'cam6', timeOffsetMin: 22, title:'Camera tampering detected', sensors:['Camera obstruction'] },
+  { id:'INC-1005', type:'Loitering', severity:'low', zone:'Corridor A', cam:'cam2', timeOffsetMin: 35, title:'Loitering in Corridor A', sensors:['Repeated presence detected'] },
+];
+
+/* Save sample data to localStorage for incident page to pick up */
+localStorage.setItem('sb_incidents', JSON.stringify(sampleAlerts));
+
+/* ---------- DOM References ---------- */
+const cameraGrid = document.getElementById('cameraGrid');
+const alertList = document.getElementById('alertList');
+const timeSlider = document.getElementById('timeSlider');
+const timelineTime = document.getElementById('timelineTime');
+const typeFilters = document.querySelectorAll('#typeFilters input[type="checkbox"]');
+const filterSeverity = document.getElementById('filterSeverity');
+const filterZone = document.getElementById('filterZone');
+const refreshBtn = document.getElementById('refreshBtn');
+
+/* ---------- Helpers ---------- */
+function severityClass(s){
+  if(s==='high') return 'high';
+  if(s==='medium') return 'med';
+  return 'low';
+}
+function formatTimeAgo(mins){
+  if(mins===0) return 'Now';
+  if(mins===1) return '1 min ago';
+  return `${mins} min ago`;
+}
+
+/* ---------- Render Cameras ---------- */
+function renderCameras(){
+  cameraGrid.innerHTML = '';
+  sampleCameras.forEach(cam=>{
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.setAttribute('role','button');
+    tile.onclick = ()=> openIncidentByCam(cam.id);
+
+    // choose a thumbnail/video: for demo we use same mp4
+    const vid = document.createElement('video');
+    vid.src = cam.src;
+    vid.autoplay = true; muted = true; vid.muted = true; vid.loop = true;
+    vid.playsInline = true;
+    tile.appendChild(vid);
+
+    const label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = cam.name;
+    tile.appendChild(label);
+
+    cameraGrid.appendChild(tile);
+  });
+}
+
+/* ---------- Render Alerts ---------- */
+function getActiveFilters(){
+  const activeTypes = Array.from(typeFilters).filter(i=>i.checked).map(i=>i.value);
+  const severity = filterSeverity.value;
+  const zone = filterZone.value;
+  return { activeTypes, severity, zone };
+}
+
+function renderAlerts(){
+  alertList.innerHTML = '';
+  const { activeTypes, severity, zone } = getActiveFilters();
+  const sliderVal = Number(timeSlider.value); // 0..60 minutes
+  // compute cutoff: only show alerts with timeOffsetMin <= slider visible minutes (we treat slider as minutes in past)
+  sampleAlerts.forEach(alert=>{
+    const withinTime = alert.timeOffsetMin <= (60 - sliderVal); // slider 60 => Now, 0 => 60 mins ago
+    if(!withinTime) return;
+    if(!activeTypes.includes(alert.type)) return;
+    if(severity!=='all' && alert.severity !== severity) return;
+    if(zone!=='all' && alert.zone !== zone) return;
+
+    const node = document.createElement('div');
+    node.className = 'alert';
+    node.onclick = ()=> location.href = `incident.html?id=${encodeURIComponent(alert.id)}`;
+
+    const badge = document.createElement('div');
+    badge.className = 'badge ' + severityClass(alert.severity);
+    badge.textContent = alert.severity.toUpperCase();
+    node.appendChild(badge);
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const title = document.createElement('div');
+    title.style.fontWeight = '700';
+    title.textContent = alert.title;
+    const small = document.createElement('small');
+    small.textContent = `${alert.zone} · ${formatTimeAgo(alert.timeOffsetMin)}`;
+    meta.appendChild(title);
+    meta.appendChild(small);
+    node.appendChild(meta);
+
+    alertList.appendChild(node);
+  });
+
+  if(alertList.children.length === 0){
+    const empty = document.createElement('div');
+    empty.style.color = 'var(--muted)';
+    empty.style.padding = '8px';
+    empty.textContent = 'No alerts for current filters/time.';
+    alertList.appendChild(empty);
+  }
+}
+
+/* ---------- Timeline control ---------- */
+/* We'll interpret range 0..60 as oldest..now. So value=60 => show alerts with offset <=0 (Now). */
+timeSlider.addEventListener('input', ()=>{
+  const val = Number(timeSlider.value);
+  const minutesAgo = Math.round(60 - val);
+  timelineTime.textContent = minutesAgo === 0 ? 'Now' : `${minutesAgo} min ago`;
+  renderAlerts();
+});
+
+/* ---------- Filters events ---------- */
+typeFilters.forEach(cb => cb.addEventListener('change', renderAlerts));
+filterSeverity.addEventListener('change', renderAlerts);
+filterZone.addEventListener('change', renderAlerts);
+refreshBtn.addEventListener('click', ()=> {
+  // for demo: randomize alert order to feel "live"
+  sampleAlerts.sort(()=> Math.random()-0.5);
+  renderAlerts();
+});
+
+/* ---------- Open incident by cam or alert ---------- */
+function openIncidentByCam(camId){
+  // find latest alert that references this cam; if none, open a generic incident for camera
+  const found = sampleAlerts.find(a => a.cam === camId);
+  if(found) location.href = `incident.html?id=${encodeURIComponent(found.id)}`;
+  else {
+    // create a temporary incident id and open
+    const tempId = 'CAM-' + camId + '-' + Date.now();
+    const temp = { id:tempId, type:'CameraView', severity:'low', zone: sampleCameras.find(c=>c.id===camId)?.zone||'Unknown', cam:camId, title:`Live view - ${camId}`, timeOffsetMin:0, sensors:[] };
+    // persist so incident page can read
+    const arr = JSON.parse(localStorage.getItem('sb_incidents')||'[]');
+    arr.unshift(temp);
+    localStorage.setItem('sb_incidents', JSON.stringify(arr));
+    location.href = `incident.html?id=${encodeURIComponent(tempId)}`;
+  }
+}
+
+/* ---------- Init ---------- */
+renderCameras();
+renderAlerts();
+
+</script>
+</body>
+</html>
